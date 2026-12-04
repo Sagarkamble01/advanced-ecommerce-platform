@@ -10,6 +10,7 @@ import { Order, type IOrder, type IShippingAddress } from '../models/Order.js';
 import { Product } from '../models/Product.js';
 import { User } from '../models/User.js';
 import { recordAudit } from './audit.service.js';
+import { invalidateCatalogCache } from './cache.service.js';
 import { enqueueEmail } from './email.service.js';
 import {
   calculateOrderTotals,
@@ -193,6 +194,7 @@ export async function createCheckoutOrder(input: CheckoutInput): Promise<{
 
       order.stripePaymentIntentId = paymentIntent.id;
       await order.save();
+      await invalidateCatalogCache();
 
       return { order, clientSecret: paymentIntent.client_secret };
     } catch (stripeErr) {
@@ -227,6 +229,7 @@ export async function releaseOrderInventory(orderId: string): Promise<void> {
       await Product.updateOne({ _id: item.productId }, { $inc: { stock: item.quantity } });
     }
   }
+  await invalidateCatalogCache();
 }
 
 export async function fulfillOrderFromWebhook(paymentIntentId: string): Promise<void> {

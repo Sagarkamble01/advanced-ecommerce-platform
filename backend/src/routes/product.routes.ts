@@ -9,6 +9,11 @@ import { Order } from '../models/Order.js';
 import { Product } from '../models/Product.js';
 import { Review } from '../models/Review.js';
 import { recordAudit } from '../services/audit.service.js';
+import {
+  getCachedOrFetch,
+  getCatalogCacheVersion,
+  invalidateCatalogCache,
+} from '../services/cache.service.js';
 import { escapeRegex, sanitizePlainText } from '../utils/sanitize.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 
@@ -84,79 +89,94 @@ const createReviewSchema = z.object({
 
 productRouter.get('/', searchRateLimit, validateQuery(listQuerySchema), asyncHandler(async (_req: Request, res: Response) => {
   const q = res.locals.validatedQuery as z.infer<typeof listQuerySchema>;
-  const filter: Record<string, unknown> = { isActive: true };
+  const cacheVersion = await getCatalogCacheVersion();
+  const cacheKey = `cache:catalog:v${cacheVersion}:${JSON.stringify(q)}`;
 
-  if (q.category) filter.category = q.category.toLowerCase();
-  if (q.collection) filter.collectionName = q.collection;
-  if (q.featured === 'true') filter.featured = true;
+  const { data } = await getCachedOrFetch(cacheKey, 60, async () => {
+    const filter: Record<string, unknown> = { isActive: true };
 
-  if (q.minPrice !== undefined || q.maxPrice !== undefined) {
-    const priceRange: Record<string, number> = {};
-    if (q.minPrice !== undefined) priceRange.$gte = q.minPrice;
-    if (q.maxPrice !== undefined) priceRange.$lte = q.maxPrice;
-    filter.priceCents = priceRange;
-  }
+    if (q.category) filter.category = q.category.toLowerCase();
+    if (q.collection) filter.collectionName = q.collection;
+    if (q.featured === 'true') filter.featured = true;
 
-  if (q.search && q.search.trim().length > 0) {
-    const safeTerm = escapeRegex(q.search.trim());
-    filter.$or = [
-      { name: { $regex: safeTerm, $options: 'i' } },
-      { description: { $regex: safeTerm, $options: 'i' } },
-      { collectionName: { $regex: safeTerm, $options: 'i' } },
-    ];
-  }
+    if (q.minPrice !== undefined || q.maxPrice !== undefined) {
+      const priceRange: Record<string, number> = {};
+      if (q.minPrice !== undefined) priceRange.$gte = q.minPrice;
+      if (q.maxPrice !== undefined) priceRange.$lte = q.maxPrice;
+      filter.priceCents = priceRange;
+    }
 
-  if (q.cursor && mongoose.Types.ObjectId.isValid(q.cursor)) {
-    filter._id = { $lt: new mongoose.Types.ObjectId(q.cursor) };
-  }
+    if (q.search && q.search.trim().length > 0) {
+      const safeTerm = escapeRegex(q.search.trim());
+      filter.$or = [
+        { name: { $regex: safeTerm, $options: 'i' } },
+        { description: { $regex: safeTerm, $options: 'i' } },
+        { collectionName: { $regex: safeTerm, $options: 'i' } },
+      ];
+    }
 
-  const sortMap: Record<string, Record<string, 1 | -1>> = {
-    newest: { _id: -1 },
-    price_asc: { priceCents: 1, _id: -1 },
-    price_desc: { priceCents: -1, _id: -1 },
-    rating: { ratingAvg: -1, _id: -1 },
-  };
+    if (q.cursor && mongoose.Types.ObjectId.isValid(q.cursor)) {
+      filter._id = { $lt: new mongoose.Types.ObjectId(q.cursor) };
+    }
 
-  const docs = await Product.find(filter)
-    .sort(sortMap[q.sort] ?? { _id: -1 })
-    .limit(q.limit + 1)
-    .select(
-      '_id name slug sku description priceCents compareAtPriceCents category collectionName stock images featured ratingAvg reviewCount variants',
-    )
-    .lean();
+    const sortMap: Record<string, Record<string, 1 | -1>> = {
+      newest: { _id: -1 },
+      price_asc: { priceCents: 1, _id: -1 },
+      price_desc: { priceCents: -1, _id: -1 },
+      rating: { ratingAvg: -1, _id: -1 },
+    };
 
-  const hasMore = docs.length > q.limit;
-  const items = hasMore ? docs.slice(0, q.limit) : docs;
-  const nextCursor = hasMore ? items[items.length - 1]?._id.toString() : null;
+    const docs = await Product.find(filter)
+      .sort(sortMap[q.sort] ?? { _id: -1 })
+      .limit(q.limit + 1)
+      .select(
+        '_id name slug sku description priceCents compareAtPriceCents category collectionName stock images featured ratingAvg reviewCount variants',
+      )
+      .lean();
 
-  res.status(200).json({ items, nextCursor });
+    const hasMore = docs.length > q.limit;
+    const items = hasMore ? docs.slice(0, q.limit) : docs;
+    const nextCursor = hasMore ? items[items.length - 1]?._id.toString() : null;
+    return { items, nextCursor };
+  });
+
+  res.status(200).json(data);
 }));
 
 productRouter.get('/:slug', asyncHandler(async (req: Request, res: Response) => {
   const slug = String(req.params.slug || '').toLowerCase();
-  const product = await Product.findOne({ slug, isActive: true }).lean();
-  if (!product) {
+  const cacheVersion = await getCatalogCacheVersion();
+  const cacheKey = `cache:product:v${cacheVersion}:${slug}`;
+
+  const { data } = await getCachedOrFetch(cacheKey, 60, async () => {
+    const product = await Product.findOne({ slug, isActive: true }).lean();
+    if (!product) return null;
+
+    const [reviews, related] = await Promise.all([
+      Review.find({ productId: product._id })
+        .sort({ createdAt: -1 })
+        .limit(20)
+        .select('_id authorName rating title comment verifiedPurchase createdAt')
+        .lean(),
+      Product.find({
+        category: product.category,
+        _id: { $ne: product._id },
+        isActive: true,
+      })
+        .limit(4)
+        .select('_id name slug priceCents category images ratingAvg reviewCount')
+        .lean(),
+    ]);
+
+    return { product, reviews, related };
+  });
+
+  if (!data) {
     res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Product not found.' } });
     return;
   }
 
-  const [reviews, related] = await Promise.all([
-    Review.find({ productId: product._id })
-      .sort({ createdAt: -1 })
-      .limit(20)
-      .select('_id authorName rating title comment verifiedPurchase createdAt')
-      .lean(),
-    Product.find({
-      category: product.category,
-      _id: { $ne: product._id },
-      isActive: true,
-    })
-      .limit(4)
-      .select('_id name slug priceCents category images ratingAvg reviewCount')
-      .lean(),
-  ]);
-
-  res.status(200).json({ product, reviews, related });
+  res.status(200).json(data);
 }));
 
 productRouter.post(
@@ -212,6 +232,7 @@ productRouter.post(
       product.reviewCount = stats[0].count;
       await product.save();
     }
+    await invalidateCatalogCache();
 
     res.status(201).json({ review });
   }),
@@ -244,6 +265,7 @@ productRouter.post(
       metadata: { priceCents: createdProduct.priceCents, sku: createdProduct.sku },
       req,
     });
+    await invalidateCatalogCache();
 
     res.status(201).json({ product: createdProduct });
   }),
@@ -291,6 +313,7 @@ productRouter.patch(
           : undefined,
       req,
     });
+    await invalidateCatalogCache();
 
     res.status(200).json({ product: updatedProduct });
   }),
@@ -322,6 +345,7 @@ productRouter.delete(
       status: 'success',
       req,
     });
+    await invalidateCatalogCache();
 
     res.status(200).json({ message: 'Product archived.' });
   }),

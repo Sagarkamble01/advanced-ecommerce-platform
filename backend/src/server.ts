@@ -4,6 +4,7 @@ import { env } from './config/env.js';
 import { logger } from './config/logger.js';
 import { closeRedis, getRedis } from './config/redis.js';
 import { ensureSeedData } from './scripts/seed.js';
+import { startQueueWorker, stopQueueWorker } from './services/queue.service.js';
 
 async function bootstrap(): Promise<void> {
   await connectDatabase();
@@ -11,6 +12,7 @@ async function bootstrap(): Promise<void> {
   if (env.USE_IN_MEMORY_DB) {
     await ensureSeedData();
   }
+  startQueueWorker();
 
   const app = createApp();
   const server = app.listen(env.PORT, () => {
@@ -23,6 +25,7 @@ async function bootstrap(): Promise<void> {
     shuttingDown = true;
     logger.info({ signal }, 'Graceful shutdown initiated');
     server.close(async () => {
+      await stopQueueWorker();
       await closeRedis();
       await disconnectDatabase();
       logger.info('Shutdown complete');

@@ -9,6 +9,8 @@ import { Order } from '../models/Order.js';
 import { Product } from '../models/Product.js';
 import { User } from '../models/User.js';
 import { recordAudit } from '../services/audit.service.js';
+import { getCachedOrFetch } from '../services/cache.service.js';
+import { getSystemMetricsSnapshot } from '../services/metrics.service.js';
 import { releaseOrderInventory } from '../services/order.service.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 
@@ -24,28 +26,41 @@ const updateOrderStatusSchema = z.object({
 });
 
 adminRouter.get('/analytics', asyncHandler(async (_req: Request, res: Response) => {
-  const [revenueAgg, orderCount, customerCount, lowStockProducts] = await Promise.all([
-    Order.aggregate<{ totalRevenueCents: number; paidOrders: number }>([
-      { $match: { status: { $in: ['paid', 'processing', 'shipped', 'delivered'] } } },
-      { $group: { _id: null, totalRevenueCents: { $sum: '$totalCents' }, paidOrders: { $sum: 1 } } },
-    ]),
-    Order.countDocuments(),
-    User.countDocuments({ role: 'customer', isDeleted: false }),
-    Product.find({ isActive: true, stock: { $lte: 5 } })
-      .select('_id name sku stock')
-      .limit(10)
-      .lean(),
-  ]);
+  const { data } = await getCachedOrFetch('cache:admin:analytics', 30, async () => {
+    const [revenueAgg, orderCount, customerCount, lowStockProducts] = await Promise.all([
+      Order.aggregate<{ totalRevenueCents: number; paidOrders: number }>([
+        { $match: { status: { $in: ['paid', 'processing', 'shipped', 'delivered'] } } },
+        {
+          $group: {
+            _id: null,
+            totalRevenueCents: { $sum: '$totalCents' },
+            paidOrders: { $sum: 1 },
+          },
+        },
+      ]),
+      Order.countDocuments(),
+      User.countDocuments({ role: 'customer', isDeleted: false }),
+      Product.find({ isActive: true, stock: { $lte: 5 } })
+        .select('_id name sku stock')
+        .limit(10)
+        .lean(),
+    ]);
 
-  res.status(200).json({
-    analytics: {
+    return {
       totalRevenueCents: revenueAgg[0]?.totalRevenueCents ?? 0,
       paidOrders: revenueAgg[0]?.paidOrders ?? 0,
       totalOrders: orderCount,
       customerCount,
       lowStockProducts,
-    },
+    };
   });
+
+  res.status(200).json({ analytics: data });
+}));
+
+adminRouter.get('/metrics', asyncHandler(async (_req: Request, res: Response) => {
+  const metrics = await getSystemMetricsSnapshot();
+  res.status(200).json({ metrics });
 }));
 
 adminRouter.get('/users', asyncHandler(async (_req: Request, res: Response) => {

@@ -1,6 +1,7 @@
 import nodemailer, { type Transporter } from 'nodemailer';
 import { env } from '../config/env.js';
 import { logger } from '../config/logger.js';
+import { enqueueBackgroundJob, registerJobHandler } from './queue.service.js';
 
 export interface OutboundEmail {
   to: string;
@@ -35,23 +36,6 @@ function getTransporter(): Transporter | null {
   return transporter;
 }
 
-export async function enqueueEmail(email: Omit<OutboundEmail, 'queuedAt'>): Promise<void> {
-  const payload: OutboundEmail = {
-    ...email,
-    queuedAt: new Date().toISOString(),
-  };
-
-  if (env.NODE_ENV === 'test') {
-    testOutbox.push(payload);
-    return;
-  }
-
-  // Non-blocking async dispatch via micro-queue (replaced/augmented by Redis queue in Stage 5)
-  queueMicrotask(() => {
-    void deliverEmail(payload);
-  });
-}
-
 export async function deliverEmail(payload: OutboundEmail): Promise<void> {
   const mailer = getTransporter();
   if (!mailer) {
@@ -68,5 +52,22 @@ export async function deliverEmail(payload: OutboundEmail): Promise<void> {
     });
   } catch (err) {
     logger.error({ err, to: payload.to, subject: payload.subject }, 'Email delivery failed');
+    throw err;
   }
+}
+
+registerJobHandler<OutboundEmail>('send_email', deliverEmail);
+
+export async function enqueueEmail(email: Omit<OutboundEmail, 'queuedAt'>): Promise<void> {
+  const payload: OutboundEmail = {
+    ...email,
+    queuedAt: new Date().toISOString(),
+  };
+
+  if (env.NODE_ENV === 'test') {
+    testOutbox.push(payload);
+    return;
+  }
+
+  await enqueueBackgroundJob('send_email', payload);
 }

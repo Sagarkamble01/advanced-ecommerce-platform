@@ -26,6 +26,7 @@ import { productRouter } from './routes/product.routes.js';
 import { publicRouter } from './routes/public.routes.js';
 import { uploadsRouter } from './routes/uploads.routes.js';
 import { webhookRouter } from './routes/webhook.routes.js';
+import { metricsMiddleware } from './services/metrics.service.js';
 
 export function createApp(): Express {
   const app = express();
@@ -35,6 +36,7 @@ export function createApp(): Express {
   }
 
   app.use(requestTimeoutMiddleware(15000));
+  app.use(metricsMiddleware);
   app.use(enforceHttpsInProduction);
   app.use(helmetMiddleware);
   app.use(extraSecurityHeaders);

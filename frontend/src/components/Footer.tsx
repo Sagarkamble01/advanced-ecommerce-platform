@@ -37,7 +37,11 @@ export function Footer() {
             <ul className="space-y-2.5 text-sm">
               {siteConfig.footer.clientCare.map((link) => (
                 <li key={link.href}>
-                  <Link href={link.href} className="hover:text-[#2563EB] transition-colors">
+                  <Link
+                    href={link.href}
+                    prefetch={link.href.startsWith('/account') ? false : undefined}
+                    className="hover:text-[#2563EB] transition-colors"
+                  >
                     {link.label}
                   </Link>
                 </li>

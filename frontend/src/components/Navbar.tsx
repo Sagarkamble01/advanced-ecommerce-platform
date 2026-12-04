@@ -67,6 +67,7 @@ export function Navbar() {
 
           <Link
             href={user ? '/account' : '/login'}
+            prefetch={false}
             className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-white px-3.5 py-2 text-xs font-medium text-[#0F172A] hover:border-[#2563EB]/40 hover:text-[#2563EB] transition"
           >
             <User className="h-4 w-4" />

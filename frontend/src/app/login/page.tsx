@@ -1,14 +1,13 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { Suspense, useState, type FormEvent } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 import { ApiError, apiFetch } from '@/lib/api';
 
 function LoginForm() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const { refreshUser } = useAuth();
   const { notify } = useToast();
@@ -31,7 +30,7 @@ function LoginForm() {
       });
       await refreshUser();
       notify('Welcome back to Maison Lumière.', 'success');
-      router.push(nextPath);
+      window.location.assign(nextPath);
     } catch (err) {
       notify(err instanceof ApiError ? err.message : 'Unable to sign in.', 'error');
     } finally {

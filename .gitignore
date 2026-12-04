@@ -1,0 +1,44 @@
+# Dependencies
+node_modules/
+*/node_modules/
+
+# Environment variables (NEVER commit secrets)
+.env
+.env.*
+!.env.example
+
+# Build outputs
+.next/
+*/.next/
+dist/
+*/dist/
+out/
+build/
+*.tsbuildinfo
+
+# Logs & runtime
+logs/
+*.log
+npm-debug.log*
+pids/
+*.pid
+
+# Uploads & backups (runtime generated)
+backend/uploads/*
+!backend/uploads/.gitkeep
+backups/
+*.tar.gz
+*.gz
+
+# Testing & coverage
+coverage/
+*/coverage/
+playwright-report/
+test-results/
+.nyc_output/
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json

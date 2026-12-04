@@ -1,6 +1,7 @@
 import { Router, type Request, type Response } from 'express';
 import mongoose from 'mongoose';
 import { z } from 'zod';
+import { getStripeClient } from '../config/stripe.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { validateBody } from '../middleware/validate.js';
 import { AuditLog } from '../models/AuditLog.js';
@@ -8,6 +9,7 @@ import { Order } from '../models/Order.js';
 import { Product } from '../models/Product.js';
 import { User } from '../models/User.js';
 import { recordAudit } from '../services/audit.service.js';
+import { releaseOrderInventory } from '../services/order.service.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 
 export const adminRouter = Router();
@@ -149,3 +151,49 @@ adminRouter.get('/audit-logs', asyncHandler(async (_req: Request, res: Response)
   const logs = await AuditLog.find().sort({ createdAt: -1 }).limit(100).lean();
   res.status(200).json({ logs });
 }));
+
+adminRouter.post(
+  '/orders/:id/refund',
+  asyncHandler(async (req: Request, res: Response) => {
+    const id = String(req.params.id || '');
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      res.status(400).json({ error: { code: 'INVALID_ID', message: 'Invalid order ID.' } });
+      return;
+    }
+
+    const order = await Order.findById(id);
+    if (!order || !['paid', 'processing', 'shipped', 'delivered'].includes(order.status)) {
+      res.status(400).json({
+        error: { code: 'REFUND_NOT_ELIGIBLE', message: 'Order is not eligible for refund.' },
+      });
+      return;
+    }
+
+    const stripe = getStripeClient();
+    if (!stripe || !order.stripePaymentIntentId) {
+      res.status(503).json({
+        error: { code: 'PAYMENTS_UNAVAILABLE', message: 'Stripe is unavailable to process refund.' },
+      });
+      return;
+    }
+
+    await stripe.refunds.create({ payment_intent: order.stripePaymentIntentId });
+    order.status = 'refunded';
+    order.refundedAt = new Date();
+    await order.save();
+    await releaseOrderInventory(order._id.toString());
+
+    await recordAudit({
+      actorId: req.user!.id,
+      actorRole: req.user!.role,
+      action: 'ADMIN_ORDER_REFUNDED',
+      resourceType: 'order',
+      resourceId: id,
+      status: 'success',
+      metadata: { totalCents: order.totalCents },
+      req,
+    });
+
+    res.status(200).json({ order });
+  }),
+);

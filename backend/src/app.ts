@@ -20,9 +20,12 @@ import { accountRouter } from './routes/account.routes.js';
 import { adminRouter } from './routes/admin.routes.js';
 import { authRouter } from './routes/auth.routes.js';
 import { cartRouter } from './routes/cart.routes.js';
+import { checkoutRouter } from './routes/checkout.routes.js';
+import { orderRouter } from './routes/order.routes.js';
 import { productRouter } from './routes/product.routes.js';
 import { publicRouter } from './routes/public.routes.js';
 import { uploadsRouter } from './routes/uploads.routes.js';
+import { webhookRouter } from './routes/webhook.routes.js';
 
 export function createApp(): Express {
   const app = express();
@@ -72,6 +75,13 @@ export function createApp(): Express {
     }),
   );
 
+  // Stripe webhook MUST receive raw unparsed request body for cryptographic signature verification
+  app.use(
+    '/api/v1/webhooks',
+    express.raw({ type: 'application/json', limit: '256kb' }),
+    webhookRouter,
+  );
+
   app.use(express.json({ limit: '100kb' }));
   app.use(express.urlencoded({ extended: false, limit: '50kb' }));
   app.use(cookieParser());
@@ -81,6 +91,8 @@ export function createApp(): Express {
   app.use('/api/v1/auth', authRouter);
   app.use('/api/v1/account', accountRouter);
   app.use('/api/v1/cart', cartRouter);
+  app.use('/api/v1/checkout', checkoutRouter);
+  app.use('/api/v1/orders', orderRouter);
   app.use('/api/v1/products', productRouter);
   app.use('/api/v1/admin', adminRouter);
   app.use('/api/v1/public', publicRouter);

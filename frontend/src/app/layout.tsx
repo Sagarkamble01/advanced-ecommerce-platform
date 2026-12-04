@@ -1,5 +1,9 @@
 import type { Metadata } from 'next';
 import { Inter, Playfair_Display } from 'next/font/google';
+import { Footer } from '@/components/Footer';
+import { Navbar } from '@/components/Navbar';
+import { Providers } from '@/components/Providers';
+import { siteConfig } from '@/config/site';
 import './globals.css';
 
 const playfair = Playfair_Display({
@@ -15,8 +19,17 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: 'Maison Lumière | Curated Luxury Essentials',
-  description: 'Refined objects, artisanal craftsmanship, and curated luxury.',
+  title: {
+    default: `${siteConfig.brand.name} | ${siteConfig.brand.tagline}`,
+    template: `%s | ${siteConfig.brand.name}`,
+  },
+  description: siteConfig.brand.description,
+  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'),
+  openGraph: {
+    title: siteConfig.brand.name,
+    description: siteConfig.brand.description,
+    type: 'website',
+  },
 };
 
 export default function RootLayout({
@@ -26,8 +39,12 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={`${playfair.variable} ${inter.variable}`}>
-      <body className="min-h-screen bg-white text-[#475569] antialiased font-sans">
-        {children}
+      <body className="min-h-screen flex flex-col bg-white text-[#475569] antialiased font-sans">
+        <Providers>
+          <Navbar />
+          <div className="flex-1 bg-white">{children}</div>
+          <Footer />
+        </Providers>
       </body>
     </html>
   );

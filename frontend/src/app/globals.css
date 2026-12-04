@@ -1,5 +1,17 @@
 @import "tailwindcss";
 
+@theme {
+  --font-serif: var(--font-playfair), Georgia, serif;
+  --font-sans: var(--font-inter), system-ui, -apple-system, sans-serif;
+  --color-ivory: #fafaf7;
+  --color-gold: #c9a24b;
+  --color-electric: #2563eb;
+  --color-cyan-highlight: #06b6d4;
+  --color-silver: #e5e7eb;
+  --color-heading: #0f172a;
+  --color-body: #475569;
+}
+
 :root {
   color-scheme: light;
 }
@@ -8,4 +20,36 @@ html,
 body {
   background-color: #ffffff;
   color: #475569;
+  font-family: var(--font-inter), system-ui, -apple-system, sans-serif;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  color: #0f172a;
+}
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(90deg, #fafaf7 25%, #f1efe7 50%, #fafaf7 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.6s infinite linear;
 }

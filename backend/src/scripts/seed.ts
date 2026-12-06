@@ -140,6 +140,18 @@ export async function ensureSeedData(): Promise<void> {
       emailVerified: true,
     });
   }
+
+  const customerEmail = 'customer@maisonlumiere.example';
+  const customerExists = await User.exists({ email: customerEmail });
+  if (!customerExists) {
+    await User.create({
+      email: customerEmail,
+      name: 'Camille Laurent',
+      passwordHash: await hashPassword('CustomerLuxury2026!'),
+      role: 'customer',
+      emailVerified: true,
+    });
+  }
 }
 
 if (process.argv[1]?.endsWith('seed.ts') || process.argv[1]?.endsWith('seed.js')) {

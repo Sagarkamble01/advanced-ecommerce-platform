@@ -8,6 +8,7 @@
     "frontend"
   ],
   "scripts": {
+    "start": "node scripts/start-all.mjs",
     "dev": "concurrently -n API,WEB -c cyan,blue \"npm run dev --workspace=backend\" \"npm run dev --workspace=frontend\"",
     "build": "npm run build --workspace=backend && npm run build --workspace=frontend",
     "lint": "npm run lint --workspace=backend && npm run lint --workspace=frontend",

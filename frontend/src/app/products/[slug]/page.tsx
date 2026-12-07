@@ -9,7 +9,8 @@ async function fetchProductDetail(slug: string): Promise<{
   related: ProductDTO[];
 } | null> {
   try {
-    const apiOrigin = process.env.API_URL || 'http://localhost:4000';
+    const apiOrigin =
+      process.env.BACKEND_INTERNAL_URL || process.env.API_URL || 'http://localhost:4000';
     const res = await fetch(`${apiOrigin}/api/v1/products/${encodeURIComponent(slug)}`, {
       cache: 'no-store',
     });

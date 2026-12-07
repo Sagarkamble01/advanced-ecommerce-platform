@@ -9,7 +9,8 @@ export const revalidate = 60;
 
 async function fetchFeaturedProducts(): Promise<ProductDTO[]> {
   try {
-    const apiOrigin = process.env.API_URL || 'http://localhost:4000';
+    const apiOrigin =
+      process.env.BACKEND_INTERNAL_URL || process.env.API_URL || 'http://localhost:4000';
     const res = await fetch(`${apiOrigin}/api/v1/products?featured=true&limit=4`, {
       next: { revalidate: 60 },
     });

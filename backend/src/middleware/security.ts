@@ -1,12 +1,10 @@
 import cors from 'cors';
 import helmet from 'helmet';
 import type { NextFunction, Request, Response } from 'express';
-import { env } from '../config/env.js';
+import { env, getAllowedOrigins } from '../config/env.js';
 import { hasDangerousMongoOperators } from '../utils/sanitize.js';
 
-const allowedOrigins = env.CORS_ORIGIN.split(',')
-  .map((o) => o.trim())
-  .filter(Boolean);
+const allowedOrigins = getAllowedOrigins();
 
 export const corsMiddleware = cors({
   origin(origin, callback) {

@@ -10,7 +10,7 @@ const envSchema = z.object({
   TRUST_PROXY: z
     .string()
     .optional()
-    .transform((v) => v === 'true'),
+    .transform((v) => v === 'true' || process.env.VERCEL === '1'),
 
   MONGODB_URI: z.string().default('mongodb://localhost:27017/maison_lumiere?replicaSet=rs0'),
   MONGODB_POOL_SIZE: z.coerce.number().int().min(1).max(100).default(20),
@@ -74,3 +74,16 @@ if (!parsed.success) {
 }
 
 export const env = parsed.data;
+
+export function getAllowedOrigins(): string[] {
+  const origins = env.CORS_ORIGIN.split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
+  if (process.env.VERCEL_URL) {
+    origins.push(`https://${process.env.VERCEL_URL}`);
+  }
+  if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {
+    origins.push(`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`);
+  }
+  return Array.from(new Set(origins));
+}

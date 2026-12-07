@@ -1,14 +1,10 @@
 import type { NextFunction, Request, Response } from 'express';
-import { env } from '../config/env.js';
+import { env, getAllowedOrigins } from '../config/env.js';
 import { generateOpaqueToken, signHmac, timingSafeEqualHex } from '../utils/crypto.js';
 
 export const CSRF_COOKIE_NAME = 'ml_csrf';
 const STATE_CHANGING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
-const ALLOWED_ORIGINS = new Set(
-  env.CORS_ORIGIN.split(',')
-    .map((o) => o.trim())
-    .filter(Boolean),
-);
+const ALLOWED_ORIGINS = new Set(getAllowedOrigins());
 
 export function createCsrfTokenPair(): string {
   const raw = generateOpaqueToken(24);

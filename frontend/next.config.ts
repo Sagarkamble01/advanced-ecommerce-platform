@@ -1,6 +1,7 @@
 import type { NextConfig } from 'next';
 
-const apiOrigin = process.env.API_URL || 'http://localhost:4000';
+const apiOrigin =
+  process.env.API_URL || (process.env.VERCEL ? undefined : 'http://localhost:4000');
 
 const nextConfig: NextConfig = {
   images: {
@@ -10,14 +11,18 @@ const nextConfig: NextConfig = {
     ],
   },
   poweredByHeader: false,
-  async rewrites() {
-    return [
-      {
-        source: '/api/:path*',
-        destination: `${apiOrigin}/api/:path*`,
-      },
-    ];
-  },
+  ...(apiOrigin
+    ? {
+        async rewrites() {
+          return [
+            {
+              source: '/api/:path*',
+              destination: `${apiOrigin}/api/:path*`,
+            },
+          ];
+        },
+      }
+    : {}),
 };
 
 export default nextConfig;

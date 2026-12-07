@@ -14,9 +14,9 @@
     },
     "backend": {
       "root": "backend",
-      "entrypoint": "src/vercel-entry.ts",
+      "entrypoint": "vercel-entry.cjs",
       "installCommand": "npm install --omit=dev",
-      "buildCommand": "echo ok"
+      "buildCommand": "npm run build:vercel"
     }
   },
   "rewrites": [

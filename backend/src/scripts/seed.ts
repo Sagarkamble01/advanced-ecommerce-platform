@@ -155,8 +155,10 @@ export async function ensureSeedData(): Promise<void> {
 }
 
 if (process.argv[1]?.endsWith('seed.ts') || process.argv[1]?.endsWith('seed.js')) {
-  const { connectDatabase, disconnectDatabase } = await import('../config/db.js');
-  await connectDatabase();
-  await ensureSeedData();
-  await disconnectDatabase();
+  void (async () => {
+    const { connectDatabase, disconnectDatabase } = await import('../config/db.js');
+    await connectDatabase();
+    await ensureSeedData();
+    await disconnectDatabase();
+  })();
 }

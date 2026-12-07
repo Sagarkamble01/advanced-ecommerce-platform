@@ -44,7 +44,7 @@ const envSchema = z.object({
   COOKIE_SECURE: z
     .string()
     .optional()
-    .transform((v) => v === 'true'),
+    .transform((v) => (v !== undefined ? v === 'true' : process.env.VERCEL === '1')),
 
   STRIPE_SECRET_KEY: z.string().default(''),
   STRIPE_WEBHOOK_SECRET: z.string().default(''),
@@ -59,10 +59,14 @@ const envSchema = z.object({
   SMTP_PASS: z.string().optional().default(''),
   EMAIL_FROM: z.string().email().default('concierge@maisonlumiere.example'),
 
-  UPLOAD_DIR: z.string().default('./uploads'),
+  UPLOAD_DIR: z
+    .string()
+    .default(process.env.VERCEL === '1' ? '/tmp/uploads' : './uploads'),
   MAX_UPLOAD_BYTES: z.coerce.number().int().positive().default(5 * 1024 * 1024),
 
-  BACKUP_DIR: z.string().default('./backups'),
+  BACKUP_DIR: z
+    .string()
+    .default(process.env.VERCEL === '1' ? '/tmp/backups' : './backups'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'silent']).default('info'),
   ALERT_WEBHOOK_URL: z.string().optional().default(''),
 });

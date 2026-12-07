@@ -15,7 +15,8 @@
     "backend": {
       "root": "backend",
       "entrypoint": "src/vercel-entry.ts",
-      "installCommand": "npm install --omit=dev"
+      "installCommand": "npm install --omit=dev",
+      "buildCommand": "echo ok"
     }
   },
   "rewrites": [
